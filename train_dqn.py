@@ -18,79 +18,95 @@ def train():
     n_actions = env.action_space.n
     agent = DQNAgent(n_actions)
 
-    episodes = 1000
-
-    # 🔥 tracking
-    reward_history = []
-    best_reward = -float("inf")
+    episodes = 500
 
     for episode in range(episodes):
         state, _ = env.reset()
         total_reward = 0
         done = False
 
-        step_counter = 0
-        step = 0
-        max_steps = 2000
+        prev_action = None
+        same_action_count = 0
 
         while not done:
             action = agent.select_action(state)
 
+            # 🔥 tracking de acciones repetidas
+            if action == prev_action:
+                same_action_count += 1
+            else:
+                same_action_count = 0
+
+            prev_action = action
+
             next_state, reward, terminated, truncated, _ = env.step(action)
             done = terminated or truncated
 
-            # 🔥 REWARD SHAPING MEJORADO
-            reward_shaped = reward / 10.0
+            # =========================================
+            # 🔥 REWARD SHAPING AVANZADO
+            # =========================================
 
-            reward_shaped += 0.2  # sobrevivir
+            reward_shaped = 0
 
+            # 🟡 Comer pellet
             if reward > 0:
-                reward_shaped += 3  # comer
+                reward_shaped += 10
 
+            # 👻 BONUS por comer fantasma (reward alto en Pacman)
+            if reward >= 200:
+                reward_shaped += 20
+
+            # 🧠 BONUS por buen comportamiento (reward medio-alto)
+            if reward > 50:
+                reward_shaped += 5
+
+            # 🔴 Morir
             if done:
-                reward_shaped -= 15  # morir
+                reward_shaped -= 100
 
-            reward_shaped = np.clip(reward_shaped, -5, 5)
+            # 🔵 Supervivencia leve
+            reward_shaped += 0.05
 
+            # ⚠️ Penalizar falta de progreso (más suave)
+            if reward == 0:
+                reward_shaped -= 0.05
+
+            # 🚫 Penalizar quedarse haciendo lo mismo
+            if same_action_count > 10:
+                reward_shaped -= 0.2
+
+            # 🔥 pequeño incentivo a moverse
+            reward_shaped += 0.02
+
+            # CLIPPING FINAL
+            reward_shaped = np.clip(reward_shaped, -1, 1)
+
+            # Guardar experiencia
             agent.memory.push(state, action, reward_shaped, next_state, done)
 
-            # 🔥 entrenamiento cada 4 pasos
-            step_counter += 1
-            if step_counter % 4 == 0:
+            # 🔥 step_count SIEMPRE incrementa
+            agent.step_count += 1
+
+            # Entrenamiento
+            if agent.step_count % 4 == 0:
                 agent.train_step()
 
             state = next_state
             total_reward += reward
 
-            step += 1
-            if step > max_steps:
-                break
+        print(
+            f"Episode {episode+1} | Reward: {total_reward:.2f} | "
+            f"Epsilon: {agent.epsilon:.3f} | Memory: {len(agent.memory)}"
+        )
 
-        # 🔥 tracking
-        reward_history.append(total_reward)
-
-        if len(reward_history) >= 20:
-            avg_reward = np.mean(reward_history[-20:])
-        else:
-            avg_reward = np.mean(reward_history)
-
-        # 🔥 print cada 10 episodios
-        if (episode + 1) % 10 == 0:
-            print(f"Episode {episode+1} | Reward: {total_reward:.2f} | Avg(20): {avg_reward:.2f} | Epsilon: {agent.epsilon:.3f}")
-
-        # 🔥 guardar mejor modelo
-        if total_reward > best_reward:
-            best_reward = total_reward
-            torch.save(agent.q_net.state_dict(), "results/dqn_best.pth")
-            print("🏆 Nuevo mejor modelo guardado!")
-
-        # 🔥 checkpoints
+        # 💾 checkpoint
         if (episode + 1) % 100 == 0:
             torch.save(agent.q_net.state_dict(), f"results/dqn_ep_{episode+1}.pth")
             print(f"💾 Checkpoint guardado en episode {episode+1}")
 
     env.close()
 
+    # 💾 modelo final
     torch.save(agent.q_net.state_dict(), "results/dqn_pacman_final.pth")
     print("\n✅ Modelo final guardado en results/dqn_pacman_final.pth")
 

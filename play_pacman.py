@@ -4,7 +4,7 @@ import torch
 import numpy as np
 
 from wrappers import PreprocessFrame, FrameStack
-from dqn_cnn import DQNCNN
+from models.dqn_cnn import DQNCNN
 
 gym.register_envs(ale_py)
 

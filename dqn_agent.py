@@ -5,7 +5,13 @@ import torch.nn as nn
 import torch.optim as optim
 from collections import deque
 
-from dqn_cnn import DQNCNN
+# 🔥 selector de modelo
+USE_DUELING = True
+
+if USE_DUELING:
+    from models.dqn_cnn_dueling import DQNCNN
+else:
+    from models.dqn_cnn import DQNCNN
 
 
 class ReplayBuffer:
@@ -38,27 +44,27 @@ class ReplayBuffer:
 
 
 class DQNAgent:
-    def __init__(self, n_actions):
+    def __init__(self, n_actions, use_dueling=True):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
         self.q_net = DQNCNN(n_actions).to(self.device)
         self.target_net = DQNCNN(n_actions).to(self.device)
         self.target_net.load_state_dict(self.q_net.state_dict())
 
-        self.optimizer = optim.Adam(self.q_net.parameters(), lr=5e-5)
+        self.optimizer = optim.Adam(self.q_net.parameters(), lr=1e-5)
         self.criterion = nn.SmoothL1Loss()
 
         # 🔥 AJUSTE PARA LOCAL (MENOS MEMORIA)
         self.memory = ReplayBuffer(20000)
 
-        self.batch_size = 32
+        self.batch_size = 64
         self.gamma = 0.99
 
         self.epsilon = 1.0
-        self.epsilon_min = 0.1
-        self.epsilon_decay = 0.99995
+        self.epsilon_min = 0.08
+        self.epsilon_decay = 0.9998
 
-        self.update_target_every = 2000
+        self.update_target_every = 5000
         self.step_count = 0
 
     def select_action(self, state):
@@ -105,6 +111,5 @@ class DQNAgent:
 
         self.epsilon = max(self.epsilon_min, self.epsilon * self.epsilon_decay)
 
-        self.step_count += 1
         if self.step_count % self.update_target_every == 0:
             self.target_net.load_state_dict(self.q_net.state_dict())
