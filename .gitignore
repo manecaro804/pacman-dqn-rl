@@ -215,8 +215,9 @@ __marimo__/
 # =========================
 
 # Modelos entrenados (pesados)
-results/
-*.pth
+results/*.pth
+results/*.mp4
+!results/dqn_final.pth
 
 # Entorno específico del proyecto
 .venv310/

@@ -1,6 +1,6 @@
 import torch
 import numpy as np
-from dqn_cnn import DQNCNN
+from models.dqn_cnn import DQNCNN
 
 # 🔥 Simular estado correcto (4 frames)
 state = np.random.randint(0, 256, (84, 84, 4), dtype=np.uint8)

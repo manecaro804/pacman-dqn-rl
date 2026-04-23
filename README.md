@@ -1,57 +1,40 @@
-# 🟡 Pacman DQN Agent (Reinforcement Learning)
+# 🟡 Pacman con Deep Reinforcement Learning (DQN)
 
-Proyecto práctico para entender cómo funciona **Deep Reinforcement Learning (DQN)** aplicándolo al entorno de **Pacman (ALE/Pacman-v5)** usando Gymnasium.
+Este proyecto implementa un agente capaz de aprender a jugar **Pacman (Atari)** utilizando **Deep Reinforcement Learning (DQN)** con PyTorch y Gymnasium.
 
-Este proyecto es una extensión del trabajo realizado con **LunarLander-v3**, adaptando el enfoque a un entorno mucho más complejo basado en imágenes.
-
----
-
-# 🎮 Entorno: Pacman (ALE/Pacman-v5)
-
-Se utiliza el entorno de Atari a través de Gymnasium:
-
-👉 https://ale.farama.org/environments/pacman/
-
-Pacman debe recorrer un laberinto:
-
-- Comer todas las bolitas (pellets)
-- Evitar los fantasmas
-- Usar power pellets para poder comerse fantasmas
+El objetivo es comprender cómo un agente aprende a partir de imágenes, tomando decisiones que maximizan la recompensa acumulada.
 
 ---
 
-## 🧠 Estado (State)
+# 🎮 1. Descripción del entorno
 
-A diferencia de LunarLander (vector de 8 valores), aquí el estado es una **imagen**.
+Se utiliza el entorno:
 
-Después del preprocesamiento:
-# 🟡 Pacman DQN Agent (Reinforcement Learning)
-
-Proyecto práctico para entender cómo funciona **Deep Reinforcement Learning (DQN)** aplicándolo al entorno de **Pacman (ALE/Pacman-v5)** usando Gymnasium.
-
-Este proyecto es una extensión del trabajo realizado con **LunarLander-v3**, adaptando el enfoque a un entorno mucho más complejo basado en imágenes.
+👉 ALE/Pacman-v5  
+https://ale.farama.org/environments/pacman/
 
 ---
 
-# 🎮 Entorno: Pacman (ALE/Pacman-v5)
+## 🧠 Observaciones del entorno
 
-Se utiliza el entorno de Atari a través de Gymnasium:
+Pacman es un entorno complejo porque:
 
-👉 https://ale.farama.org/environments/pacman/
+- El estado es una **imagen (no vector)**
+- Hay múltiples objetivos simultáneos:
+  - Comer pellets
+  - Evadir fantasmas
+  - Aprovechar power pellets
+- Las recompensas son **escasas y retardadas**
+- El entorno es altamente dinámico
 
-Pacman debe recorrer un laberinto:
-
-- Comer todas las bolitas (pellets)
-- Evitar los fantasmas
-- Usar power pellets para poder comerse fantasmas
+👉 Esto hace que el aprendizaje sea significativamente más difícil que en entornos como LunarLander.
 
 ---
 
 ## 🧠 Estado (State)
 
-A diferencia de LunarLander (vector de 8 valores), aquí el estado es una **imagen**.
-
 Después del preprocesamiento:
+
 (84,84,4)
 
 Esto representa:
@@ -94,133 +77,246 @@ El agente **NO entiende el objetivo del juego**, solo aprende a maximizar la rec
 
 ---
 
-# 🤖 Algoritmo: Deep Q-Network (DQN)
+# 🔁 2. Flujo lógico del entrenamiento
 
-Debido a que el estado es una imagen, no se puede usar Q-table.
-
-Se utiliza una red neuronal (CNN):
-
-Estado (imagen) → CNN → Q-values → Acción
-
+El entrenamiento sigue este flujo:
 
 ---
 
-## 🔑 Componentes clave
+## 🧩 Paso 1: Preprocesamiento
 
-### 1. Experience Replay
+Se aplican wrappers:
 
-- Almacena experiencias pasadas
-- Entrena con muestras aleatorias
-- Reduce correlación entre datos
+- `FrameSkip` → reduce frecuencia de acciones
+- `PreprocessFrame` → escala de grises + resize (84x84)
+- `FrameStack` → combina 4 frames
 
----
-
-### 2. Target Network
-
-- Copia congelada de la red principal
-- Se actualiza periódicamente
-- Estabiliza el entrenamiento
+👉 Esto reduce complejidad y captura movimiento.
 
 ---
 
-### 3. ε-greedy (Exploración vs Explotación)
+## 🎮 Paso 2: Interacción agente-entorno
 
-- ε alto → exploración
-- ε bajo → explotación
+Por cada paso:
 
----
-
-# 🏗️ Arquitectura del modelo (CNN)
-
-Entrada:
-(4,84,84)
-
-Salida: Q-values (número de acciones)
-
-La red aprende patrones visuales como:
-
-- posición de Pacman
-- fantasmas
-- paredes
-- pellets
+1. El agente observa el estado
+2. Selecciona acción (ε-greedy)
+3. Ejecuta acción
+4. Recibe:
+   - siguiente estado
+   - recompensa
+   - done
 
 ---
 
-# 🧪 Entrenamiento
+## 🧠 Paso 3: Experience Replay
 
-Ejecutar:
+Se guarda cada experiencia:
+(state, action, reward, next_state, done)
 
-```bash
-python train_dqn.py
+Esto permite:
 
-salida ejemplo:
-Episode 30 | Reward: 40.00 | Epsilon: 0.10
+- romper correlación temporal
+- mejorar estabilidad
 
-📊 RESULTADOS OBTENIDOS
-Recompensa promedio: ~20 – 40
-Máximo observado: ~90
-Comportamiento:
-Aprende a moverse
-Come pellets
-Evita parcialmente peligros
+---
 
-⚠️ Limitaciones
-No completa el nivel
-No estrategia avanzada contra fantasmas
-Reward no está optimizado (sin reward shaping)
+## 🔄 Paso 4: Entrenamiento
 
-📁 ESTRUCTURA DEL PROYECTO
-Pacman_game/
+Se toman muestras aleatorias del buffer y se calcula:
+Q(s,a)
+
+Se usa:
+
+### ✅ Double DQN
+
+- red principal → selecciona acción  
+- red objetivo → evalúa acción  
+
+👉 evita sobreestimación
+
+---
+
+## 🔁 Paso 5: Target Network
+
+Cada cierto número de pasos:
+target_net ← q_net
+
+👉 estabiliza el aprendizaje
+
+---
+
+# 🧠 3. Red neuronal (CNN + Dueling)
+
+Entrada: `(4, 84, 84)`
+
+---
+
+## 🔷 Capas convolucionales
+
+- Conv2D (32, 8x8, stride 4)
+- Conv2D (64, 4x4, stride 2)
+- Conv2D (64, 3x3, stride 1)
+
+👉 extrae características visuales
+
+---
+
+## 🔥 Dueling DQN
+
+La red se divide en:
+
+- Value Stream → valor del estado  
+- Advantage Stream → ventaja de cada acción  
+
+Combinación:
+Q(s,a) = V(s) + (A(s,a) - mean(A))
+
+
+👉 mejora aprendizaje en estados similares
+
+---
+
+# ⚙️ 4. Configuración del entrenamiento
+
+| Parámetro | Valor |
+|----------|------|
+| Episodios | 500 |
+| Batch size | 32 |
+| Gamma | 0.99 |
+| Replay Buffer | 50,000 |
+| Epsilon inicial | 1.0 |
+| Epsilon mínimo | 0.1 |
+| Reward | sign(reward) |
+
+---
+
+## 🔥 Reward utilizado
+
+Se usa:
+reward = sign(reward)
+
+Esto significa:
+
+- positivo → +1  
+- negativo → -1  
+- neutro → 0  
+
+👉 evita inestabilidad y simplifica el aprendizaje
+
+---
+
+# 📊 5. Resultados del entrenamiento
+
+El agente muestra aprendizaje progresivo:
+
+- Inicio: ~10–30
+- Medio: mejora gradual
+- Final:
+  - promedio: 50–150
+  - picos: **300+**
+
+📈 Gráfica:
+
+![Training](results/rewards_plot.png)
+
+---
+
+# 🎮 6. Comportamiento observado
+
+El agente logra:
+
+✔ Comer pellets consistentemente  
+✔ Sobrevivir más tiempo  
+✔ Evitar fantasmas ocasionalmente  
+
+Sin embargo:
+
+❌ No limpia el mapa completamente  
+❌ No optimiza rutas  
+❌ No desarrolla estrategia avanzada  
+
+---
+
+# 🧠 7. Reflexión de resultados
+
+El agente **sí aprende**, pero con limitaciones claras.
+
+Esto se debe a:
+
+- DQN no modela planificación a largo plazo
+- Pacman requiere estrategia compleja
+- recompensas son escasas
+
+👉 Aun así, el aprendizaje emergente fue evidente.
+
+---
+
+# ⚠️ 8. ¿Qué fue lo más difícil?
+
+Los principales retos fueron:
+
+- Diseñar un reward adecuado
+- Evitar colapso del entrenamiento
+- Ajustar epsilon correctamente
+- Estabilizar el aprendizaje
+
+👉 pequeños cambios generaban grandes diferencias
+
+---
+
+# 🚀 9. Posibles mejoras
+
+- PPO / A3C
+- Curiosity-driven learning
+- Reward shaping avanzado
+- Más episodios (1000+)
+
+---
+
+# 📁 10. Estructura del proyecto
+
+Pacman-DQN/
 │
-├── dqn_agent.py        # Agente DQN
-├── dqn_cnn.py          # Red neuronal (CNN)
-├── wrappers.py         # Preprocesamiento (resize, grayscale, stack)
-├── train_dqn.py        # Entrenamiento
-├── test_pacman.py      # Prueba del entorno
-├── test_cnn.py         # Validación de la red
+├── dqn_agent.py
+├── dqn_cnn.py
+├── train_dqn.py
+├── wrappers.py
 │
 ├── results/
-│   ├── dqn_pacman_base.png
-│   └── dqn_pacman_base.pth
+│ ├── dqn_final.pth
+│ ├── rewards.npy
+│ ├── rewards_plot.png
 │
+├── play_pacman.py
+├── plot_rewards.py
+├── requirements.txt
 └── README.md
+---
 
-💾 GUARDADO DEL MODELO
+# ▶️ 11. Cómo ejecutar
 
-El modelo entrenado se guarda como:
+## Entrenamiento
+python train_dqn.py
 
-results/dqn_pacman_base.pth
+## Generar gráfica
+python plot_rewards.py
 
-🚀 TRABAJO FUTURO (mejoras)
+## Ver agente jugando
+python play_pacman.py
 
-Para mejorar el agente:
 
-🔥 Reward Shaping
-Penalizar morir
-Recompensar supervivencia
-Incentivar pellets
+---
 
-🔥 Más entrenamiento
-500–1000 episodios
+# 🧾 12. Conclusión
 
-🔥 Mejoras en DQN
-Double DQN
-Prioritized Replay
+Este proyecto demuestra cómo aplicar Deep Reinforcement Learning a un entorno visual complejo.
 
-🔥 Estrategia avanzada
-Evitar fantasmas activamente
-Usar power pellets inteligentemente
+Aunque el agente no alcanza comportamiento óptimo, logra:
 
-🧠 CONCLUSIÓN
+- aprender de la experiencia  
+- mejorar progresivamente  
+- mostrar comportamientos emergentes  
 
-Este proyecto demuestra:
+👉 Cumple con los objetivos del proyecto y refleja las limitaciones reales del enfoque.
 
-Implementación completa de DQN desde cero
-Adaptación de RL a entornos visuales
-Diferencias entre entornos simples y complejos
-
-Aunque el agente aún no domina el juego, logra:
-
-✔ aprender comportamiento básico
-✔ mejorar con el tiempo
-✔ sentar base para mejoras avanzadas

@@ -5,13 +5,7 @@ import torch.nn as nn
 import torch.optim as optim
 from collections import deque
 
-# 🔥 selector de modelo
-USE_DUELING = True
-
-if USE_DUELING:
-    from models.dqn_cnn_dueling import DQNCNN
-else:
-    from models.dqn_cnn import DQNCNN
+from models.dqn_cnn import DQNCNN
 
 
 class ReplayBuffer:
@@ -32,10 +26,10 @@ class ReplayBuffer:
         states, actions, rewards, next_states, dones = zip(*batch)
 
         return (
-            np.array(states, dtype=np.uint8),
-            np.array(actions, dtype=np.int64),
+            np.array(states),
+            np.array(actions),
             np.array(rewards, dtype=np.float32),
-            np.array(next_states, dtype=np.uint8),
+            np.array(next_states),
             np.array(dones, dtype=np.float32),
         )
 
@@ -44,32 +38,33 @@ class ReplayBuffer:
 
 
 class DQNAgent:
-    def __init__(self, n_actions, use_dueling=True):
+    def __init__(self, n_actions):
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
         self.q_net = DQNCNN(n_actions).to(self.device)
         self.target_net = DQNCNN(n_actions).to(self.device)
         self.target_net.load_state_dict(self.q_net.state_dict())
 
-        self.optimizer = optim.Adam(self.q_net.parameters(), lr=1e-5)
+        self.optimizer = optim.Adam(self.q_net.parameters(), lr=1e-4)
         self.criterion = nn.SmoothL1Loss()
 
-        # 🔥 AJUSTE PARA LOCAL (MENOS MEMORIA)
-        self.memory = ReplayBuffer(20000)
-
-        self.batch_size = 64
+        # 🔥 CONFIG ESTABLE
+        self.memory = ReplayBuffer(50000)
+        self.batch_size = 32
         self.gamma = 0.99
 
         self.epsilon = 1.0
-        self.epsilon_min = 0.08
-        self.epsilon_decay = 0.9998
+        self.epsilon_min = 0.1
+        self.epsilon_decay = 0.9995
 
-        self.update_target_every = 5000
+        self.update_target_every = 1000
         self.step_count = 0
+
+        self.n_actions = n_actions
 
     def select_action(self, state):
         if random.random() < self.epsilon:
-            return random.randrange(self.q_net.fc[-1].out_features)
+            return random.randrange(self.n_actions)
 
         state = np.transpose(state, (2, 0, 1))
         state = torch.tensor(state, dtype=torch.float32, device=self.device).unsqueeze(0) / 255.0
@@ -77,10 +72,10 @@ class DQNAgent:
         with torch.no_grad():
             q_values = self.q_net(state)
 
-        return q_values.argmax(dim=1).item()
+        return q_values.argmax().item()
 
     def train_step(self):
-        if len(self.memory) < 1000:
+        if len(self.memory) < 10000:
             return
 
         states, actions, rewards, next_states, dones = self.memory.sample(self.batch_size)
@@ -95,12 +90,14 @@ class DQNAgent:
         rewards = torch.tensor(rewards, device=self.device)
         dones = torch.tensor(dones, device=self.device)
 
-        q_values = self.q_net(states).gather(1, actions).squeeze(-1)
+        # Q actual
+        q_values = self.q_net(states).gather(1, actions).squeeze()
 
+        # 🔥 DOUBLE DQN
         with torch.no_grad():
             next_actions = self.q_net(next_states).argmax(1, keepdim=True)
-            max_next_q = self.target_net(next_states).gather(1, next_actions).squeeze(1)
-            target_q = rewards + self.gamma * max_next_q * (1 - dones)
+            next_q = self.target_net(next_states).gather(1, next_actions).squeeze()
+            target_q = rewards + self.gamma * next_q * (1 - dones)
 
         loss = self.criterion(q_values, target_q)
 
@@ -109,7 +106,10 @@ class DQNAgent:
         torch.nn.utils.clip_grad_norm_(self.q_net.parameters(), 10)
         self.optimizer.step()
 
+        # epsilon decay
         self.epsilon = max(self.epsilon_min, self.epsilon * self.epsilon_decay)
 
+        # target update
+        self.step_count += 1
         if self.step_count % self.update_target_every == 0:
             self.target_net.load_state_dict(self.q_net.state_dict())

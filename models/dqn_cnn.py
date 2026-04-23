@@ -1,10 +1,11 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 
 class DQNCNN(nn.Module):
     def __init__(self, n_actions):
-        super().__init__()
+        super(DQNCNN, self).__init__()
 
         self.conv = nn.Sequential(
             nn.Conv2d(4, 32, kernel_size=8, stride=4),
@@ -15,24 +16,27 @@ class DQNCNN(nn.Module):
             nn.ReLU(),
         )
 
-        self.fc = nn.Sequential(
-            nn.Linear(64 * 7 * 7, 512),
+        self.fc_input_dim = 64 * 7 * 7
+
+        # 🔥 DUELING
+        self.value_stream = nn.Sequential(
+            nn.Linear(self.fc_input_dim, 512),
+            nn.ReLU(),
+            nn.Linear(512, 1)
+        )
+
+        self.advantage_stream = nn.Sequential(
+            nn.Linear(self.fc_input_dim, 512),
             nn.ReLU(),
             nn.Linear(512, n_actions)
         )
 
-        # 🔥 Inicialización de pesos
-        self._init_weights()
-
-    def _init_weights(self):
-        for m in self.modules():
-            if isinstance(m, nn.Conv2d) or isinstance(m, nn.Linear):
-                nn.init.kaiming_uniform_(m.weight, nonlinearity='relu')
-                if m.bias is not None:
-                    nn.init.constant_(m.bias, 0)
-
     def forward(self, x):
-        # ❌ ya NO normalizamos aquí
         x = self.conv(x)
         x = x.reshape(x.size(0), -1)
-        return self.fc(x)
+
+        value = self.value_stream(x)
+        advantage = self.advantage_stream(x)
+
+        q_values = value + (advantage - advantage.mean(dim=1, keepdim=True))
+        return q_values
