@@ -245,7 +245,7 @@ El agente **sí aprende**, pero con limitaciones claras.
 Esto se debe a:
 
 - DQN no modela planificación a largo plazo
-- Pacman requiere estrategia compleja
+- Pacman requiere estrategia compleja con muchos episodios más de aprendizaje
 - recompensas son escasas
 
 👉 Aun así, el aprendizaje emergente fue evidente.
@@ -256,7 +256,10 @@ Esto se debe a:
 
 Los principales retos fueron:
 
-- Diseñar un reward adecuado
+- Falta de capacidad de computo para entrenamiento apropiado 10.000 - 50.000 episodios
+- Resultados muy bajos a pesar de la implementación de diferentes estrategias como Double DQN y Dueling.
+- Al tratar de usar la extensión de google colab se tuvieron muchos inconvenientes.
+- Diseñar un reward adecuado (se intentó con diferentes tipos de estrategias de reward pero al final la que mejor resultado arrojó fue esta última)
 - Evitar colapso del entrenamiento
 - Ajustar epsilon correctamente
 - Estabilizar el aprendizaje
